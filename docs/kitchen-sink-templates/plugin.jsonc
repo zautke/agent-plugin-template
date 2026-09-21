@@ -1,0 +1,25 @@
+// Kitchen-sink template: Agent Plugins 1.0.0 plugin.json — ALL properties, not just required ones.
+// Docs: https://agent-plugins.org/specification
+// Schema: https://agent-plugins.org/schemas/1.0.0/plugin.schema.json
+// Convention: REQUIRED = schema-required; lowercase = optional. Values are type/constraint descriptions, not literals.
+// Coverage: every property in docs/schemas/plugin.schema.json (verified 2026-11; re-check with: python -c "import json;print(set(json.load(open('docs/schemas/plugin.schema.json'))['properties']))" vs keys below). additionalProperties:false — no extra top-level keys.
+{
+  "$schema": "REQUIRED — const 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json'; pins the targeted spec version, loaders key behavior off this",
+  "name": "REQUIRED — string, 1-64 chars, ^(?!.*(?:--|\\.\\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$; lowercase, no leading/trailing dot or hyphen, no consecutive hyphens/dots",
+  "version": "optional — string; semver recommended (e.g. '1.2.3'); format not enforced by schema",
+  "description": "optional — string; one line shown in plugin managers",
+  "author": { // optional — object; no additional properties allowed
+    "name": "optional — string; display name",
+    "email": "optional — string; contact email",
+    "url": "optional — string; author homepage"
+  },
+  "homepage": "optional — string; project homepage URL",
+  "repository": "optional — string; source repository URL",
+  "license": "optional — string; SPDX id recommended (e.g. 'MIT', 'Apache-2.0')",
+  "keywords": ["optional — string[]; free-form discovery tags"],
+  "extensions": { // optional — object keyed by reverse-domain namespace; namespace payloads are opaque objects, Agent Plugins assigns no semantics
+    "com.github.copilot": { "<any>": "client-specific payload — object only" },
+    "com.openai":         { "<any>": "client-specific payload — object only" },
+    "ai.opencode":        { "<any>": "client-specific payload — object only" }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "example-echo": {
+      "type": "stdio",
+      "command": "./servers/example-echo.py",
+      "args": [],
+      "cwd": "${PLUGIN_ROOT}"
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-plugins.org/schemas/1.0.0/skill.schema.json",
+  "title": "Agent Skills SKILL.md frontmatter (derived)",
+  "description": "DERIVED, NOT OFFICIAL. The Agent Skills specification (https://agentskills.io/specification) does not publish an official JSON Schema; the spec's rules are enforced by the skills-ref validator (https://github.com/agentskills/agentskills, skills-ref/src/skills_ref/validator.py). This schema encodes those rules for editor validation and CI. `metadata` keys are arbitrary strings per spec; `allowed-tools` is experimental.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^(?!-)(?!.*--)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",
+      "description": "1-64 chars, lowercase alphanumerics and single hyphens; must not start/end with hyphen or contain consecutive hyphens; must match the parent directory name (Unicode-aware validators apply NFKC and allow Unicode letters)."
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "What the skill does and when to use it; include keywords for agent discovery."
+    },
+    "license": {
+      "type": "string",
+      "description": "License name or bundled license file name."
+    },
+    "compatibility": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "Environment requirements (intended product, system packages, network access). Omit for most skills."
+    },
+    "allowed-tools": {
+      "type": "string",
+      "description": "Experimental. Space-separated list of pre-approved tools. Support varies by agent implementation."
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Client-specific string keys. Make keys reasonably unique."
+    }
+  },
+  "required": ["name", "description"],
+  "additionalProperties": false
+}

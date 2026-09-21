@@ -1,0 +1,36 @@
+// Kitchen-sink template: opencode.json(c) MCP section — the REAL place opencode reads MCP config.
+// Docs: https://opencode.ai/docs/mcp-servers/ (fetched 2026-11-30; paths/fields verified against it)
+// Schema: https://opencode.ai/config.json
+// Note: ai.opencode/ in THIS template is a provisional namespace — opencode has no Agent Plugins support.
+// For real deployments either use the community loader (opencode-agent-plugins) or inline servers here.
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": { // server name -> config; project-level config replaces a same-named global entry wholesale
+
+      "filesystem": { // LOCAL (stdio) server — real: modelcontextprotocol/servers filesystem
+        "type": "REQUIRED — 'local'",
+        "command": ["npx", "-y", "@modelcontextprotocol/server-filesystem", "/Users/you/projects"], // REQUIRED — string[]: executable + args
+        "cwd": "/Users/you/projects",        // optional — working directory
+        "environment": { "LOG_LEVEL": "info" }, // optional — note: 'environment', NOT 'env'; values support {env:VAR} substitution
+        "disabled": false,                     // optional — true keeps it configured but unconnected (there is NO 'enabled' key)
+        "timeout": 30000                       // optional — ms
+      },
+
+      "github": { // REMOTE (streamable HTTP) server — GitHub's hosted MCP
+        "type": "REQUIRED — 'remote'",
+        "url": "https://api.githubcopilot.com/mcp/", // REQUIRED — absolute Streamable HTTP URL
+        "headers": { "Authorization": "Bearer {env:GITHUB_PERSONAL_ACCESS_TOKEN}" }, // optional; {env:VAR} substitution, NOT $VAR
+        "oauth": false                          // optional — omit to use OAuth; false forces header auth; object for explicit OAuth config
+      },
+
+      "context7": { // remote, no auth at all
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp"
+      }
+
+      // Also available: "codemode", "pool", "protocol" keys on local servers (see docs) — rarely needed.
+    }
+  }
+  // npm plugins: "plugin": ["some-plugin@latest", "local/path/to/plugin"] — see https://opencode.ai/docs/plugins/ (not covered here; TS API, not config-schema)
+}

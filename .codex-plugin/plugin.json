@@ -1,0 +1,14 @@
+{
+  "name": "agent-plugin-template",
+  "version": "1.0.0",
+  "description": "Multi-client Agent Plugins 1.0 template (Codex compatibility manifest).",
+  "author": {
+    "name": "Template Author",
+    "email": "author@example.com",
+    "url": "https://example.com"
+  },
+  "homepage": "https://example.com/plugins/agent-plugin-template",
+  "repository": "https://github.com/example/agent-plugin-template",
+  "license": "MIT",
+  "mcpServers": "./mcp.json"
+}

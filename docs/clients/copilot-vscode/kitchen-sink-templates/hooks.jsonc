@@ -1,0 +1,40 @@
+// Kitchen-sink template: GitHub Copilot hooks — com.github.copilot/hooks/hooks.json (or .github/hooks/*.json / ~/.copilot/hooks/*.json)
+// Docs: https://docs.github.com/en/copilot/reference/hooks-reference
+// Schema: NONE PUBLISHED. Verified against docs.github.com hooks reference + kb research note (2026-10-11).
+// Shape: { "version": 1, "hooks": { "<event>": [ <entry>... ] } } — NOT the Claude nested {"matcher", "hooks":[...]} shape.
+// VS Code's separate Local harness ALSO accepts PascalCase events with snake_case payloads (Claude-style) when chat.useClaudeHooks is on.
+{
+  "version": 1, // REQUIRED — format version
+  "hooks": { // REQUIRED — event name -> array of entries
+    "preToolUse": [ // camelCase = canonical hooks-reference spelling; PascalCase ("PreToolUse") selects VS Code-compatible snake_case payloads + Claude tool names (Bash, Read, Edit, Agent)
+      {
+        "type": "command", // command (default) | http | prompt (prompt: sessionStart only)
+        "bash": "./hooks/check.sh", // script path; or "command": "cross-platform one-liner" / "exec": "..." + "args": [...] (CLI only)
+        "powershell": "./hooks/check.ps1",
+        "cwd": ".", // optional
+        "env": { "CI": "true" }, // optional
+        "timeoutSec": 30, // optional (default 30); timeouts are fail-open
+        "matcher": "bash|edit" // optional; regex ANCHORED to whole string; valid for preToolUse, postToolUse, postToolUseFailure, permissionRequest, preCompact, subagentStart, notification
+      },
+      {
+        "type": "http", // HTTP hook; permission-capable hooks REQUIRE https
+        "url": "https://hooks.example.com/copilot", // required for type=http
+        "headers": { "Authorization": "Bearer ${HOOKS_TOKEN}" }, // optional
+        "allowedEnvVars": ["HOOKS_TOKEN"], // optional — env vars the hook may expand in headers/body
+        "timeoutSec": 10
+      }
+    ],
+    "postToolUse": [{ "type": "command", "bash": "./hooks/after.sh", "matcher": "edit" }],
+    "sessionStart": [{ "type": "prompt", "prompt": "Summarize repo state before starting." }] // type:prompt is sessionStart ONLY
+  }
+}
+// Events (14): sessionStart, sessionEnd, userPromptSubmitted, userPromptTransformed, preToolUse, postToolUse,
+//   postToolUseFailure, permissionRequest, agentStop, subagentStart, subagentStop, errorOccurred, preCompact, notification
+//   (aliases: userPromptSubmitted→UserPromptSubmit, agentStop→Stop; PascalCase events select VS Code payloads)
+// Decision outputs: preToolUse → permissionDecision allow|deny|ask (+ modifiedArgs); postToolUse → modifiedResult|additionalContext;
+//   agentStop/subagentStop → decision block|allow (+modifiedResponse); sessionStart → additionalContext (joined in order).
+//   CLI `ask` requires a user; cloud treats `ask` as deny. Cloud agent: permissionRequest cannot grant; only preToolUse gates; `sessionStart` fires once per job.
+// Failures: nonzero exit / exit 2 denies preToolUse & permissionRequest (fail-closed); most other hook failures log-and-skip;
+//   HTTP permission hooks fail OPEN on network error/timeout/non-2xx; stdout must be ONE JSON document (line-oriented progress lines excepted).
+// Runtime matrix: Copilot CLI (all 14 events, CLI/policy/repo/user configs merge), GitHub cloud agent (sandboxed, bash/command only),
+//   VS Code Local (8 events: SessionStart UserPromptSubmit PreToolUse PostToolUse PreCompact SubagentStart SubagentStop Stop; PascalCase).

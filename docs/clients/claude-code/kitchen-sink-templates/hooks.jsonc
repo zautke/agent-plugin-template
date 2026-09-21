@@ -1,0 +1,34 @@
+// Kitchen-sink template: Claude Code hooks — hooks/hooks.json in a plugin (or ~/.claude/settings.json "hooks" key).
+// Docs: https://code.claude.com/docs/en/hooks  (event catalog + handler reference)
+// Schema: NONE PUBLISHED. `claude plugin validate` checks the file loads; behavior is verified at runtime.
+// Convention: REQUIRED = required by the loader; lowercase = optional/variant.
+{
+  "hooks": { // REQUIRED wrapper for the FILE form. (Inline plugin.json "hooks" is the bare event map WITHOUT this wrapper.)
+    "PreToolUse": [ // event name — full catalog below
+      {
+        "matcher": "Bash|PowerShell", // optional — tool-name alternation, or * / omitted = all tools; FileChanged takes filename globs instead
+        "hooks": [ // REQUIRED — array of handler objects
+          {
+            "type": "command", // 'command' | documented alternatives: 'http' | 'mcp_tool' | 'prompt' | 'agent' (see docs; command is fully specified)
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/guard.sh\"", // REQUIRED for type=command — receives hook JSON on stdin; exit 2 = block (PreToolUse)
+            "args": [], // optional — argv for command (Windows-friendly); alternative to embedding argv in the string
+            "if": "Bash(rm *)", // optional — narrows WHEN the handler runs; one rule per tool
+            "timeout": 30, // optional — seconds; hook killed after this
+            "async": false, // optional — true = fire-and-forget (no block decision possible)
+            "statusMessage": "optional — shown in UI while running"
+          }
+        ]
+      }
+    ]
+    // Event catalog (current docs): SessionStart, Setup, UserPromptSubmit, UserPromptExpansion,
+    // PreSkillShellCommand, PreToolUse, PermissionRequest, PermissionDenied, PostToolUse, PostToolUseFailure,
+    // PostToolBatch, Notification, MessageDisplay, SubagentStart, SubagentStop, TaskCreated, TaskCompleted,
+    // Stop, StopFailure, TeammateIdle, InstructionsLoaded, ConfigChange, CwdChanged, DirectoryAdded,
+    // FileChanged, WorktreeCreate, WorktreeRemove, PreCompact, PostCompact, PreModelSwitch, PostModelSwitch,
+    // Elicitation, ElicitationResult, SessionEnd.
+  }
+}
+// stdio contract: input = JSON on stdin (tool_name, tool_input, session_id, ...); output = JSON on stdout to
+// approve/deny/annotate (PreToolUse hookSpecificOutput.permissionDecision: allow|deny|ask) or plain text context;
+// exit code 2 = blocking error, exit 0 = ok. Plugin hooks CANNOT be per-subagent frontmatter hooks
+// (plugin subagents ignore hooks/mcpServers/permissionMode) — ship them here instead.

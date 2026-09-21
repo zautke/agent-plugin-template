@@ -1,0 +1,57 @@
+// Kitchen-sink template: Agent Plugins 1.0.0 mcp.json — ALL properties, using REAL servers.
+// Docs: https://agent-plugins.org/specification
+// Schema: https://agent-plugins.org/schemas/1.0.0/mcp.schema.json
+// Convention: REQUIRED = schema-required (per server variant); lowercase = optional.
+// Values below are REAL, copy-adaptable configs for well-known public MCP servers.
+// Enumeration coverage: every transport (stdio | streamable-http | sse) x every optional field.
+{
+  "$schema": "REQUIRED — const 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json'; must match the plugin.json $schema version",
+  "mcpServers": { // REQUIRED — object; keys are unique server names (free-form); values are exactly one of the three shapes below
+
+    // --- stdio: local process. Shows: command + args + cwd + env (all optional except command). ---
+    "filesystem": { // Reference server: https://github.com/modelcontextprotocol/servers (filesystem)
+      "type": "REQUIRED — const 'stdio'",
+      "command": "npx", // REQUIRED — resolved on PATH; './...' paths are plugin-relative and must stay inside the plugin root; ${PLUGIN_ROOT}/${PLUGIN_DATA} interpolate
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/you/projects"], // optional — string[]; argv passed to command
+      "cwd": "${PLUGIN_ROOT}", // optional — must match ^(\./|\${PLUGIN_ROOT}(/|$)|\${PLUGIN_DATA}(/|$))
+      "env": { // optional — object<string,string>; reserved keys PLUGIN_ROOT/PLUGIN_DATA are FORBIDDEN here (schema rejects them); use them in values, not keys
+        "MCP_FS_LOG": "debug"
+      }
+    },
+
+    // --- stdio with a secret env var: Brave Search (API key from https://brave.com/search/api/) ---
+    "brave-search": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-brave-search"],
+      "env": {
+        "BRAVE_API_KEY": "BSA_..." // example shape only — never commit a real key; interpolate from the host env instead
+      }
+    },
+
+    // --- streamable-http, NO auth: Context7 hosted docs MCP (Upstash) ---
+    "context7": {
+      "type": "REQUIRED — const 'streamable-http'",
+      "url": "https://mcp.context7.com/mcp", // REQUIRED — minLength 1; absolute http(s) URL
+      // headers omitted — Context7 works unauthenticated (optional CONTEXT7_API_KEY raises limits)
+    },
+
+    // --- streamable-http WITH auth header: GitHub's hosted MCP (repo/issue/PR tools) ---
+    "github": {
+      "type": "streamable-http",
+      "url": "https://api.githubcopilot.com/mcp/", // GitHub remote MCP; auth via PAT or OAuth
+      "headers": { // optional — object<string,string>; values are literal strings — ${VAR} expansion is a CLIENT feature, not a spec guarantee
+        "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
+    },
+
+    // --- sse (LEGACY transport; prefer streamable-http): Sentry's hosted MCP ---
+    "sentry": { // legacy HTTP+SSE endpoint kept for servers that haven't migrated
+      "type": "REQUIRED — const 'sse'",
+      "url": "https://mcp.sentry.dev/sse", // Sentry also serves https://mcp.sentry.dev/mcp (streamable-http) — prefer that for new configs
+      "headers": {
+        "Authorization": "Bearer ${SENTRY_ACCESS_TOKEN}"
+      }
+    }
+  }
+}

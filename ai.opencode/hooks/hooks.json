@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "postToolUse": [
+      {
+        "matcher": "write|edit",
+        "command": "${PLUGIN_ROOT}/scripts/post-edit-check.sh"
+      }
+    ]
+  }
+}

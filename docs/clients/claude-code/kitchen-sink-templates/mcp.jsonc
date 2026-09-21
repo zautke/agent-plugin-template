@@ -1,0 +1,34 @@
+// Kitchen-sink template: Claude Code plugin MCP servers — .mcp.json at the PLUGIN ROOT.
+// Docs: https://code.claude.com/docs/en/mcp  (see "Plugin-provided MCP servers")
+// Schema: NONE PUBLISHED by Anthropic — this is why the file carries no $schema.
+//   (Agent Plugins' portable mcp.json uses $schema + ${PLUGIN_ROOT}; this file uses ${CLAUDE_PLUGIN_ROOT} and has no $schema. Do not add one.)
+// Convention: REQUIRED = required by Claude Code; lowercase = optional. REAL servers, copy-adaptable.
+// Claude Code ALSO reads a root plugin.json "mcpServers" key (path/inline); .mcp.json at the root is loaded FIRST, then declared shapes in order.
+{
+  "mcpServers": { // REQUIRED — object; server name -> config
+    "filesystem": { // stdio — local process
+      "type": "stdio", // stdio is the default if type is omitted, but always write it
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "${CLAUDE_PLUGIN_ROOT}"],
+      "env": { // optional — string values; ${VAR} expands from the user's environment
+        "LOG_LEVEL": "debug"
+      }
+      // "cwd": "optional — working directory for the server process"
+    },
+    "github": { // http — streamable HTTP remote (GitHub's hosted MCP)
+      "type": "http", // 'http' (streamable-http) or legacy 'sse'; Claude Code does NOT use the spec's 'streamable-http' spelling
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": { // optional — sent with every request; use ${VAR}, never literal tokens
+        "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
+    },
+    "sentry": { // legacy SSE remote
+      "type": "sse",
+      "url": "https://mcp.sentry.dev/sse",
+      "headers": {
+        "Authorization": "Bearer ${SENTRY_ACCESS_TOKEN}"
+      }
+    }
+  }
+}
+// Notes: keep server names IDENTICAL to mcp.json (the portable file) so both loaders agree; never commit literal tokens.

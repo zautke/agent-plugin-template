@@ -1,0 +1,27 @@
+// Kitchen-sink template: plugin marketplace index (Codex / ChatGPT plugin directory).
+// Docs: https://developers.openai.com/plugins/build/plugins  (sections "Marketplace" / "Local development")
+// Schema: NONE PUBLISHED — shape below is the documented one; Claude Code's marketplace.json differs (see docs/clients/claude-code/README.md).
+// Convention: REQUIRED = required by the documented shape; lowercase = optional. REAL values, copy-adaptable.
+{
+  "name": "REQUIRED — string; marketplace identifier; becomes the registration key; e.g. 'my-marketplace'",
+  "plugins": [ // REQUIRED — array of plugin entries
+    {
+      "name": "REQUIRED — string; kebab-case plugin name; matches the plugin's plugin.json `name`",
+      "source": { // REQUIRED — where to fetch the plugin from
+        "source": "REQUIRED — 'local' (only value documented for repo-local marketplaces)", // other source types (git URLs) exist via `codex plugin marketplace add`; not part of this file's documented shape
+        "path": "REQUIRED — './'-prefixed path relative to the MARKETPLACE ROOT (not this file); e.g. './plugins/my-plugin'"
+      },
+      "policy": { // REQUIRED per docs example
+        "installation": "REQUIRED — string; documented example: 'AVAILABLE' (user may install)",
+        "authentication": "REQUIRED — e.g. 'ON_INSTALL'; when auth is prompted"
+      },
+      "category": "optional — string display category, e.g. 'Productivity', 'Developer Tools'"
+    }
+  ]
+}
+// Notes:
+//  - Repo-level file lives at <repo>/.agents/plugins/marketplace.json; personal one at ~/.agents/plugins/marketplace.json.
+//  - Plugin folders live under <root>/plugins/ (or any configured root); point source.path at the plugin folder.
+//  - `codex plugin marketplace add|list|upgrade|remove` manages these; Git sources accept owner/repo, owner/repo@ref, or URLs.
+//  - Codex reads .codex-plugin/plugin.json as a legacy compat fallback; portable Agent Plugins use root plugin.json instead.
+//  - No schema URL exists for this file; treat the above as the documented shape, not an enforced contract.

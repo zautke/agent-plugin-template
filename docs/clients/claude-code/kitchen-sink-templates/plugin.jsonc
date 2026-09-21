@@ -1,0 +1,55 @@
+// Kitchen-sink template: Claude Code plugin manifest — .claude-plugin/plugin.json — ALL documented keys.
+// Docs: https://code.claude.com/docs/en/plugins/manifest-reference
+// Schema: NONE PUBLISHED. `claude plugin validate` is the authoritative check (--strict turns warnings into errors).
+// Convention: REQUIRED = required (only `name`); lowercase = optional. No `$schema` — Claude Code does not publish one.
+{
+  "name": "REQUIRED — string; kebab-case; no spaces, @, :, path separators or bidi chars; namespaces your components (my-plugin:agent); must not read as one of Anthropic's own plugin names",
+  "displayName": "optional — UI label; any casing/spaces; not used for namespacing or lookup; marketplace-entry displayName wins over this",
+  "version": "optional — string; not semver-checked; pins the plugin until changed; marketplace entries may override",
+  "description": "optional — string; shown by tooling; missing it draws a validate warning",
+  "author": { // optional — object; marketplace/directory display
+    "name": "optional — string",
+    "email": "optional — string",
+    "url": "optional — string"
+  },
+  "homepage": "optional — string (URL)",
+  "repository": "optional — string (URL)",
+  "license": "optional — string (SPDX id recommended)",
+  "keywords": ["optional — string[]; discovery tags"],
+  "icon": "optional — '././logo.png'-style plugin-relative path; read ONLY by Anthropic's directory listing, ignored at load time",
+  "documentationUrl": "optional — https:// URL; directory-listing only",
+  "supportUrl": "optional — https:// URL; directory-listing only",
+  "privacyPolicyUrl": "optional — https:// URL; directory-listing only",
+  "termsOfServiceUrl": "optional — https:// URL; directory-listing only",
+  "metadata": { "any": "ignored by Claude Code; free-form for your own catalog/entitlement data" },
+  "defaultEnabled": "optional — boolean; default true; whether the plugin starts enabled before user config",
+  "dependencies": [
+    "optional — array of 'name' | 'name@marketplace' | { \"name\": string, \"marketplace\"?: string, \"version\"?: string }"
+  ],
+  // ---- Component keys (each takes a path, an array of paths, or — where noted — inline config; paths are plugin-relative, './'-prefixed, must stay inside the plugin root) ----
+  "commands": "optional — path | path[] | object map {name: {source|content, ...}}; object map: key becomes the slash-command name; each entry sets exactly one of source|content",
+  "agents": "optional — .md file path | array of .md paths (subagents; see agent.md)",
+  "skills": "optional — directory path | array of directories (each with SKILL.md)",
+  "outputStyles": "optional — path | array of paths (directory or file)",
+  "workflows": "optional — path | array of paths",
+  "hooks": "optional — .json file path | inline event-map object | array mixing both; file form wraps the map in {\"hooks\": {...}} (see hooks.jsonc)",
+  "mcpServers": "optional — .json file path | MCP bundle (.mcpb/.dxt) path or URL | inline map | array mixing these; Claude Code loads plugin-root .mcp.json first, then these in order (later wins)",
+  "lspServers": "optional — .json file path | inline map of server name -> config | array of either; plugin-root .lsp.json loads first; unknown keys inside a server config are HARD ERRORS",
+  "userConfig": { // optional — strict object: unknown keys are errors. Prompted from the user at enable time; referenced as ${user_config.KEY}
+    "SOME_KEY": {
+      "type": "optional — 'string' | 'number' | 'boolean' | 'directory' | 'file' (as documented)",
+      "title": "optional — label shown in the prompt",
+      "description": "optional — help text",
+      "required": "optional — boolean",
+      "sensitive": "optional — boolean; mask input, store in keychain"
+    }
+  },
+  "channels": [ /* optional — strict entries; channel config for chat-bridge style plugins; see channels docs before using */ ],
+  "experimental": { // optional — experimental namespace; unknown keys here are errors
+    "themes": "optional — path | array of paths (UI themes)",
+    "monitors": "optional — path | inline config (background monitors)"
+  }
+}
+// Load-time rules: unrecognized top-level keys are STRIPPED (warning from `claude plugin validate`);
+// unknown keys inside userConfig / channels / lspServers configs / experimental.monitors ENTRIES are hard errors.
+// No Anthropic-published JSON Schema exists; validate with `claude plugin validate --strict`.

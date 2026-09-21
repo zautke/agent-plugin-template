@@ -1,0 +1,23 @@
+// Kitchen-sink template: Codex compat manifest — .codex-plugin/plugin.json
+// Docs: https://developers.openai.com/plugins/build/plugins ; https://developers.openai.com/plugins/concepts/plugins
+// Schema: NONE PUBLISHED. `codex plugin marketplace add` + a test install is the practical check.
+// Convention: REQUIRED-ish per OpenAI docs; the portable root plugin.json carries the canonical metadata —
+//   keep this file a thin compat shim. Legacy `interface` belongs in root plugin.json → extensions.com.openai instead.
+{
+  "name": "REQUIRED — string, kebab-case; matches root plugin.json `name`",
+  "version": "optional — string; semver recommended",
+  "description": "optional — string; one line",
+  "author": {
+    "name": "optional — string",
+    "email": "optional — string",
+    "url": "optional — string"
+  },
+  "homepage": "optional — string (URL)",
+  "repository": "optional — string (URL)",
+  "license": "optional — string (SPDX id)",
+  "keywords": ["optional — string[]"],
+  "skills": "optional — './skills/'-style relative path to the skills directory (portable fallback; root mcp.json/ plugin.json is preferred)",
+  "mcpServers": "optional — './mcp.json'-style relative path to an MCP config; consumed when the portable root file is absent"
+  // NOTE: presentation data (displayName, capabilities, defaultPrompt, …) does NOT belong here —
+  // it goes in root plugin.json under extensions.com.openai. See ./openai-extension.jsonc.
+}

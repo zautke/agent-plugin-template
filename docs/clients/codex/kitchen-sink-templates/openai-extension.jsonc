@@ -1,0 +1,31 @@
+// Kitchen-sink template: the extensions.com.openai payload in the ROOT plugin.json (portable Agent Plugins manifest).
+// Docs: https://developers.openai.com/plugins/build/plugins (see "extensions.com.openai" / packaging)
+// Schema: NONE PUBLISHED. Fields below are the ones OpenAI documents and the ones this template's root plugin.json uses.
+// Convention: everything is optional; omit what you don't need. Keep displayName consistent with marketplace entries.
+{
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "optional — string; storefront name, e.g. 'Agent Plugin Template'",
+        "shortDescription": "optional — string; one line, shown in listings",
+        "longDescription": "optional — string; listing body",
+        "developerName": "optional — string; shown as the publisher",
+        "category": "optional — string; e.g. 'Developer Tools', 'Productivity'",
+        "capabilities": ["optional — string[]; e.g. 'Read', 'Write', 'Code execution' — capability labels shown to users"],
+        "websiteURL": "optional — string; absolute URL",
+        "defaultPrompt": ["optional — string[]; suggested starter prompts shown in the UI"],
+        "composerIcon": "optional — string; asset path or URL for the composer affordance (unverified)",
+        "logo": "optional — string; asset path or URL for the listing logo (unverified)",
+        "screenshots": ["optional — string[]; asset paths/URLs (unverified)"]
+      },
+      "onboardingSkill": "optional — string; './skills/<name>/SKILL.md' of a packaged skill to run on first enable",
+      "apps": { // optional — registered MCP server mappings for ChatGPT app integrations; points at .app.json at the plugin root
+        "<server-name>": "optional — string; mapping entry; pairs with a top-level .app.json ({ \"apps\": { \"<server-name>\": \"plugin_asdk_app_…\" } }) — see .app.json note below"
+      }
+    }
+  }
+}
+// Notes:
+//  - .app.json (plugin root): {"apps": {"<server-name>": "<chatgpt app id>"}} — only for ChatGPT app integrations; omit otherwise.
+//  - Claude Code/Copilot/OpenCode IGNORE extensions.com.openai.
+//  - Fields marked '(unverified)' are community-documented; OpenAI has published no schema — confirm against developers.openai.com before relying on them.
