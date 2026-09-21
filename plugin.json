@@ -13,6 +13,12 @@
   "license": "MIT",
   "keywords": ["template", "agent-plugins", "skills", "mcp"],
   "extensions": {
+    "ai.opencode": {
+
+    },
+    "com.github.copilot": {
+      
+    },
     "com.openai": {
       "interface": {
         "displayName": "Agent Plugin Template",

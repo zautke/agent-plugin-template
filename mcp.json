@@ -1,11 +1,49 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
-    "example-echo": {
+    "kb": {
+      "type": "streamable-http",
+      "url": "https://kb.braisenly.com/mcp"
+    },
+    "context7": {
+      "type": "streamable-http",
+      "url": "https://ctx7.braisenly.com/mcp"
+    },
+    "codemunch": {
       "type": "stdio",
-      "command": "./servers/example-echo.py",
-      "args": [],
-      "cwd": "${PLUGIN_ROOT}"
+      "command": "uvx",
+      "args": [
+        "jcodemunch-mcp"
+      ]
+    },
+    "docmunch": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "jdocmunch-mcp"
+      ]
+    },
+    "datamunch": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "jdatamunch-mcp"
+      ]
+    },
+    "exa": {
+      "type": "streamable-http",
+      "url": "https://mcp.exa.ai/mcp"
+    },
+    "tavily": {
+      "type": "streamable-http",
+      "url": "https://mcp.tavily.com/mcp/",
+      "headers": {
+        "X-Tavily-Access-Mode": "keyless"
+      }
+    },
+    "firecrawl": {
+      "type": "streamable-http",
+      "url": "https://mcp.firecrawl.dev/v2/mcp"
     }
   }
 }

@@ -1,0 +1,105 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "./plugin-tree.schema.yaml"
+title: "Agent Plugin Directory Tree Blueprint"
+description: "Schema for docs/schemas/plugin-tree-schema.yaml directory blueprints."
+type: object
+required:
+  - $schema
+  - $id
+  - title
+  - description
+  - type
+  - required
+  - properties
+  - invariants
+properties:
+  $schema:
+    type: string
+  $id:
+    type: string
+  title:
+    type: string
+  description:
+    type: string
+  type:
+    const: object
+  required:
+    type: array
+    items:
+      type: string
+  properties:
+    type: object
+    additionalProperties:
+      $ref: "#/$defs/node"
+  invariants:
+    type: array
+    items:
+      type: object
+      required:
+        - id
+        - rule
+      properties:
+        id:
+          type: string
+        rule:
+          type: string
+      additionalProperties: false
+additionalProperties: false
+$defs:
+  node:
+    type: object
+    properties:
+      type:
+        type: string
+        enum:
+          - object
+          - file
+          - directory
+      required:
+        oneOf:
+          - type: boolean
+          - type: array
+            items:
+              type: string
+      requiredFiles:
+        type: array
+        items:
+          type: string
+      pattern:
+        type: string
+      description:
+        type: string
+      schemaRef:
+        type: string
+      maxDepthDiscovery:
+        type: integer
+        minimum: 0
+      fields:
+        type: array
+        items:
+          type: string
+      optional:
+        type: array
+        items:
+          type: string
+      properties:
+        type: object
+        additionalProperties:
+          $ref: "#/$defs/node"
+      children:
+        type: object
+        additionalProperties:
+          $ref: "#/$defs/node"
+      frontmatter:
+        type: object
+        properties:
+          required:
+            type: array
+            items:
+              type: string
+          optional:
+            type: array
+            items:
+              type: string
+        additionalProperties: false
+    additionalProperties: true
