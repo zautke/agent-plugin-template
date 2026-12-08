@@ -1,0 +1,229 @@
+// ============================================================================
+// CURSOR — IDE/CLI Agent Hooks Scaffold
+// ============================================================================
+// Tool:            Cursor IDE / Cursor CLI agent. hooks.json schema version 1,
+//                   current as of 2026-07-03 (cursor.com/docs/hooks).
+// Hook subsystem:  21 lifecycle events across 3 categories: Agent hooks (18),
+//                   Tab hooks (2), App lifecycle hooks (1: workspaceOpen).
+//
+// REAL deployment location (merge priority, highest to lowest: Enterprise ->
+// Team -> Project -> User):
+//   - Enterprise (MDM):  macOS /Library/Application Support/Cursor/hooks.json
+//                        Linux/WSL /etc/cursor/hooks.json
+//                        Windows C:\ProgramData\Cursor\hooks.json
+//   - Team (Enterprise): configured via web dashboard, synced every 30 min
+//   - Project:           .cursor/hooks.json  (VCS-tracked; scripts run from
+//                        the PROJECT ROOT; also usable by Cloud Agents and
+//                        via plugins as hooks/hooks.json)
+//   - User:               ~/.cursor/hooks.json (scripts run from ~/.cursor/;
+//                        NOT available to Cloud Agents)
+//   - Cross-tool read:   Cursor ALSO loads .claude/settings(.local).json and
+//                        ~/.claude/settings.json, auto-mapping Claude Code
+//                        event names to Cursor names (see mapping table
+//                        below), and accepts Claude's nested
+//                        hookSpecificOutput output format interchangeably
+//                        with Cursor's own flat format.
+//
+// SCHEMA SHAPE: each event key maps to a flat array of hook definitions:
+//   "<event>": [ { "command": "<path>", "type": "command"|"prompt",
+//                  "timeout": <seconds>, "matcher": "<pattern>",
+//                  "failClosed": false, "loop_limit": 5 } ]
+//
+// EXIT CODE SEMANTICS: 0 = success, use JSON output. 2 = block the action
+// (equivalent to permission:"deny"). Any other = hook failure; FAIL-OPEN by
+// default (action proceeds) UNLESS failClosed:true, in which case failure
+// (crash/timeout/invalid JSON) BLOCKS the action instead. Cursor recommends
+// failClosed:true for security-critical beforeMCPExecution/beforeReadFile.
+//
+// COMMON INPUT FIELDS (every event except workspaceOpen): conversation_id,
+// generation_id, model, model_id, model_params, hook_event_name,
+// cursor_version, workspace_roots, user_email, transcript_path.
+//
+// CLOUD AGENT CAVEAT: only a subset run in Cloud Agents (beforeShellExecution,
+// afterShellExecution, beforeReadFile, afterFileEdit, preToolUse,
+// postToolUse, postToolUseFailure, subagentStart, subagentStop, preCompact).
+// sessionStart/sessionEnd/beforeSubmitPrompt/Tab hooks/workspaceOpen don't
+// apply (no local VM/IDE context); beforeMCPExecution/afterMCPExecution/
+// afterAgentResponse/afterAgentThought/stop are "not yet wired" for cloud
+// agents as of this doc snapshot.
+//
+// PROMPT-TYPE HOOKS (not shown below, available as an alternative to every
+// command hook): { "type": "prompt", "prompt": "...", "timeout": ...,
+// "model": "..." } — an LLM evaluates a natural-language condition and
+// returns {ok: boolean, reason?: string}; $ARGUMENTS is substituted with the
+// hook's input JSON. NOT supported for Cloud Agents (command hooks only).
+//
+// Claude-Code -> Cursor event-name compatibility map: PreToolUse->preToolUse,
+// PostToolUse->postToolUse, Stop->stop, SubagentStop->subagentStop,
+// SessionStart->sessionStart, SessionEnd->sessionEnd, PreCompact->preCompact,
+// UserPromptSubmit->beforeSubmitPrompt. Notification and PermissionRequest
+// have NO Cursor equivalent.
+//
+// STATUS: SCAFFOLD — every lifecycle event below is stubbed with a
+// placeholder, non-existent "command" path under prototypes/hooks/scripts/.
+// Replace each stub with a real, executable script before use.
+//
+// Sources (fetched 2026-07-03):
+//   https://cursor.com/docs/hooks
+//   https://cursor.com/docs/hooks.md
+//   https://cursor.com/docs/reference/plugins
+//   https://cursor.com/docs/reference/third-party-hooks
+// ============================================================================
+{
+  "version": 1,
+  "hooks": {
+    // sessionStart — new composer conversation created. Fire-and-forget
+    // (non-blocking). Output: env (sets env vars visible to all subsequent
+    // hook executions this session), additional_context. Input adds:
+    // session_id, is_background_agent, composer_mode.
+    "sessionStart": [
+      { "command": "prototypes/hooks/scripts/cursor/session-start.sh", "type": "command", "timeout": 30 }
+    ],
+
+    // sessionEnd — composer conversation ends (completed/aborted/error/
+    // window or user close). Fire-and-forget; no output fields supported.
+    // Input adds: session_id, reason, duration_ms, is_background_agent,
+    // final_status, error_message.
+    "sessionEnd": [
+      { "command": "prototypes/hooks/scripts/cursor/session-end.sh", "type": "command", "timeout": 15 }
+    ],
+
+    // preToolUse — before any tool executes (Shell, Read, Write, MCP, Task,
+    // etc). Output: permission (allow|deny), agent_message, user_message,
+    // updated_input. Input adds: tool_name, tool_input, tool_use_id, cwd.
+    "preToolUse": [
+      { "command": "prototypes/hooks/scripts/cursor/pre-tool-use.sh", "type": "command", "matcher": "*", "timeout": 30, "failClosed": false }
+    ],
+
+    // postToolUse — after successful tool execution. Output:
+    // additional_context, updated_mcp_tool_output (MCP tools only). Input
+    // adds: tool_output, duration.
+    "postToolUse": [
+      { "command": "prototypes/hooks/scripts/cursor/post-tool-use.sh", "type": "command", "matcher": "*", "timeout": 30 }
+    ],
+
+    // postToolUseFailure — tool failed, timed out, or was denied. No output
+    // fields supported (observational). Input adds: error_message,
+    // failure_type (error|timeout|permission_denied), is_interrupt.
+    "postToolUseFailure": [
+      { "command": "prototypes/hooks/scripts/cursor/post-tool-use-failure.sh", "type": "command", "timeout": 15 }
+    ],
+
+    // subagentStart — before a subagent (Task tool) is spawned. Output:
+    // permission (allow|deny; accepted but not enforced). Input adds:
+    // subagent_id, subagent_type, task, parent_conversation_id,
+    // tool_call_id, subagent_model, is_parallel_worker, git_branch.
+    "subagentStart": [
+      { "command": "prototypes/hooks/scripts/cursor/subagent-start.sh", "type": "command", "timeout": 15 }
+    ],
+
+    // subagentStop — subagent completed/errored/aborted. Output:
+    // followup_message (auto-submitted as the next user message; bounded
+    // by loop_limit, default 5). Input adds: status, task, description,
+    // summary, duration_ms, message_count, tool_call_count, loop_count,
+    // modified_files, agent_transcript_path.
+    "subagentStop": [
+      { "command": "prototypes/hooks/scripts/cursor/subagent-stop.sh", "type": "command", "timeout": 15, "loop_limit": 5 }
+    ],
+
+    // beforeShellExecution — before any shell command runs. Output:
+    // permission (allow|deny|ask), agent_message, user_message. Input adds:
+    // command, cwd, sandbox.
+    "beforeShellExecution": [
+      { "command": "prototypes/hooks/scripts/cursor/before-shell-execution.sh", "type": "command", "matcher": "*", "timeout": 30, "failClosed": false }
+    ],
+
+    // afterShellExecution — after a shell command runs. Auditing/metrics
+    // only. Input adds: output, duration.
+    "afterShellExecution": [
+      { "command": "prototypes/hooks/scripts/cursor/after-shell-execution.sh", "type": "command", "timeout": 30 }
+    ],
+
+    // beforeMCPExecution — before an MCP tool call. Output: permission
+    // (allow|deny|ask), agent_message, user_message. Input adds: tool_name,
+    // tool_input, url or command. RECOMMENDED: failClosed:true.
+    "beforeMCPExecution": [
+      { "command": "prototypes/hooks/scripts/cursor/before-mcp-execution.sh", "type": "command", "matcher": "*", "timeout": 30, "failClosed": true }
+    ],
+
+    // afterMCPExecution — after an MCP tool call. Output:
+    // updated_mcp_tool_output (can replace output). Input adds: result_json,
+    // duration.
+    "afterMCPExecution": [
+      { "command": "prototypes/hooks/scripts/cursor/after-mcp-execution.sh", "type": "command", "timeout": 30 }
+    ],
+
+    // beforeReadFile — before the Agent reads a file. Output: permission
+    // (allow|deny). Input adds: file_path, content, attachments[]
+    // (type: "file"|"rule"). RECOMMENDED: failClosed:true for access control.
+    "beforeReadFile": [
+      { "command": "prototypes/hooks/scripts/cursor/before-read-file.sh", "type": "command", "timeout": 15, "failClosed": true }
+    ],
+
+    // afterFileEdit — after the Agent edits a file. Formatters/accounting
+    // only. Input adds: file_path, edits[] (old_string, new_string).
+    "afterFileEdit": [
+      { "command": "prototypes/hooks/scripts/cursor/after-file-edit.sh", "type": "command", "timeout": 30 }
+    ],
+
+    // beforeSubmitPrompt — right after the user hits send, before the
+    // backend request. Output: continue (true|false to allow/block
+    // submission), user_message. Input adds: prompt, attachments[].
+    // Claude Code UserPromptSubmit equivalent.
+    "beforeSubmitPrompt": [
+      { "command": "prototypes/hooks/scripts/cursor/before-submit-prompt.sh", "type": "command", "timeout": 15 }
+    ],
+
+    // preCompact — before context-window compaction. Observational only;
+    // cannot block. Output: user_message. Input adds: trigger (auto|manual),
+    // context_usage_percent, context_tokens, context_window_size,
+    // message_count, messages_to_compact, is_first_compaction.
+    "preCompact": [
+      { "command": "prototypes/hooks/scripts/cursor/pre-compact.sh", "type": "command", "timeout": 15 }
+    ],
+
+    // stop — agent loop ends. Output: followup_message (auto-submits a next
+    // message to continue; bounded loop via loop_limit, default 5). Input
+    // adds: status (completed|aborted|error), loop_count.
+    "stop": [
+      { "command": "prototypes/hooks/scripts/cursor/stop.sh", "type": "command", "timeout": 15, "loop_limit": 5 }
+    ],
+
+    // afterAgentResponse — after the agent completes an assistant message.
+    // No output fields supported (observational). Input adds: text.
+    "afterAgentResponse": [
+      { "command": "prototypes/hooks/scripts/cursor/after-agent-response.sh", "type": "command", "timeout": 15 }
+    ],
+
+    // afterAgentThought — after the agent completes a thinking/reasoning
+    // block. No output fields supported (observational). Input adds: text,
+    // duration_ms.
+    "afterAgentThought": [
+      { "command": "prototypes/hooks/scripts/cursor/after-agent-thought.sh", "type": "command", "timeout": 15 }
+    ],
+
+    // beforeTabFileRead — before Tab (inline completions) reads a file for
+    // context. Output: permission (allow|deny). Input adds: file_path,
+    // content (no attachments[] field, unlike beforeReadFile).
+    "beforeTabFileRead": [
+      { "command": "prototypes/hooks/scripts/cursor/before-tab-file-read.sh", "type": "command", "timeout": 10 }
+    ],
+
+    // afterTabFileEdit — after Tab edits a file. No output fields supported
+    // (observational). Input adds: file_path, edits[] (old_string,
+    // new_string, range, old_line, new_line).
+    "afterTabFileEdit": [
+      { "command": "prototypes/hooks/scripts/cursor/after-tab-file-edit.sh", "type": "command", "timeout": 10 }
+    ],
+
+    // workspaceOpen — App lifecycle hook; fires on workspace open AND on
+    // every workspace-folder change, INDEPENDENT of any agent session.
+    // Input is the reduced base-fields-only shape (no conversation_id,
+    // generation_id, model, session_id, or transcript_path). Output:
+    // pluginPaths (dynamically load additional plugin directories for the
+    // current workspace).
+    "workspaceOpen": [
+      { "command": "prototypes/hooks/scripts/cursor/workspace-open.sh", "type": "command", "timeout": 15 }
+    ]
+  }
+}

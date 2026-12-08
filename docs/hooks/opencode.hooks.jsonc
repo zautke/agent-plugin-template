@@ -1,0 +1,258 @@
+// ============================================================================
+// OPENCODE — Plugin Lifecycle Hooks Scaffold (REFERENCE MANIFEST)
+// ============================================================================
+// Tool:            OpenCode (by SST / now anomalyco — github.com/sst/opencode
+//                   redirects to github.com/anomalyco/opencode as of
+//                   2026-07-03; MIT-licensed, TypeScript/Bun, 182k★, default
+//                   branch `dev`). Docs: opencode.ai/docs.
+// Hook subsystem:  Plugins are async functions `(ctx) => Promise<Hooks>`
+//                   returning an object implementing any subset of the
+//                   `Hooks` TypeScript interface (packages/plugin/src/index.ts
+//                   on the `dev` branch). THERE IS NO NATIVE JSON SCHEMA FOR
+//                   REGISTERING HOOKS — real hooks are plain TypeScript/
+//                   JavaScript functions, not JSON.
+//
+// WHY THIS FILE IS JSONC THEN: per this task's "make all jsonc files"
+// convention, this file is a DOCUMENTATION/REFERENCE MANIFEST of every hook
+// name OpenCode's plugin API supports, with description/trigger/input/
+// output captured per entry, plus a placeholder "implementation" path
+// pointing at where the REAL .ts plugin file implementing these functions
+// should live. OpenCode does NOT read this JSONC file directly to register
+// hooks — you must still author a real plugin (see "Real plugin skeleton"
+// comment near the bottom) that OpenCode's config actually loads.
+//
+// REAL deployment locations (all MERGED, later overrides earlier, in this
+// order):
+//   1. Remote org config (fetched from a provider's .well-known/opencode)
+//   2. Global:            ~/.config/opencode/opencode.json (or .jsonc)
+//   3. Custom path:       $OPENCODE_CONFIG env var
+//   4. Project:           opencode.json in project root (walks up to
+//                         nearest .git)
+//   5. .opencode/ dirs:   agents/, commands/, modes/, plugins/, skills/,
+//                         tools/, themes/ (plural, singular back-compat)
+//   6. Inline:            $OPENCODE_CONFIG_CONTENT env var
+//   7. Managed (admin):   /Library/Application Support/opencode/, /etc/
+//                         opencode/, %ProgramData%\opencode
+//   8. macOS MDM:         .mobileconfig, "ai.opencode.managed" domain
+//                         (highest precedence, non-overridable)
+//   TUI-only settings live in a separate tui.json/tui.jsonc.
+//
+// Plugin LOAD ORDER specifically: global config -> project config ->
+// ~/.config/opencode/plugins/ -> .opencode/plugins/. Plugins can be local
+// .js/.ts files dropped in those dirs, OR npm packages declared in the
+// "plugin": [...] array of opencode.json (auto-installed via Bun into
+// ~/.cache/opencode/node_modules/). For a given hook name, EVERY loaded
+// plugin's implementation fires IN LOAD ORDER, each receiving/mutating the
+// shared `output` object (not override — sequential mutation).
+//
+// EXECUTION MODEL: each hook receives `(input, output)` and MUTATES
+// `output` in place (no return value needed); a plugin can also `throw`
+// inside `tool.execute.before` / `chat.message` / etc. to hard-block the
+// action (there is no exit-code/stdin-stdout protocol here — it's
+// synchronous/async in-process function calls, not subprocesses).
+//
+// STATUS: SCAFFOLD — every hook below has description/trigger/input/output
+// captured for reference, plus a placeholder, non-existent "implementation"
+// path. Use these entries as your checklist while writing the real
+// TypeScript plugin (skeleton at the bottom of this file, in a comment).
+//
+// Sources (fetched 2026-07-03):
+//   https://github.com/anomalyco/opencode/blob/dev/packages/plugin/src/index.ts
+//   https://opencode.ai/docs/plugins/
+//   https://opencode.ai/docs/config/
+//   https://www.opencodebook.xyz/en/chapter_13_plugin_system/13.2_plugin_lifecycle_hooks
+//   https://gist.github.com/rstacruz/946d02757525c9a0f49b25e316fbe715
+//   gh api repos/sst/opencode  (confirmed rename -> anomalyco/opencode)
+// ============================================================================
+{
+  "tool": "OpenCode",
+  "hookSystemVersion": "packages/plugin/src/index.ts @ dev branch, 2026-07-03",
+  "nativeConfigFormat": "TypeScript/JavaScript async plugin function returning a Hooks object (NOT JSON)",
+  "nativeConfigLocation": [
+    "~/.config/opencode/opencode.json",
+    "<project-root>/opencode.json",
+    "~/.config/opencode/plugins/*.{js,ts}",
+    "<project-root>/.opencode/plugins/*.{js,ts}"
+  ],
+  "hooks": {
+    "dispose": {
+      "description": "Called when the plugin/session is torn down.",
+      "trigger": "Plugin unload or session teardown.",
+      "input": null,
+      "output": null,
+      "implementation": "prototypes/hooks/scripts/opencode/dispose.ts"
+    },
+    "event": {
+      "description": "Subscribes to the full internal event bus (see eventBus below); fires on essentially every state change in OpenCode.",
+      "trigger": "Any internal event emission.",
+      "input": "{ event: Event }",
+      "output": null,
+      "implementation": "prototypes/hooks/scripts/opencode/event.ts"
+    },
+    "config": {
+      "description": "Called with the resolved Config object; lets a plugin read/mutate configuration at startup.",
+      "trigger": "Startup, after config resolution.",
+      "input": "full resolved Config object",
+      "output": null,
+      "implementation": "prototypes/hooks/scripts/opencode/config.ts"
+    },
+    "tool": {
+      "description": "Not a function hook but a map ({ [key]: ToolDefinition }) letting a plugin register brand-new custom tools callable by the LLM.",
+      "trigger": "Registered once at plugin load.",
+      "input": null,
+      "output": null,
+      "implementation": "prototypes/hooks/scripts/opencode/tool.ts"
+    },
+    "auth": {
+      "description": "Registers a custom authentication provider (OAuth or API-key flows) via an AuthHook descriptor.",
+      "trigger": "Registered once at plugin load.",
+      "input": null,
+      "output": null,
+      "implementation": "prototypes/hooks/scripts/opencode/auth.ts"
+    },
+    "provider": {
+      "description": "Registers/extends a model provider (ProviderHook), e.g. dynamically exposing additional models.",
+      "trigger": "Registered once at plugin load.",
+      "input": null,
+      "output": null,
+      "implementation": "prototypes/hooks/scripts/opencode/provider.ts"
+    },
+    "chat.message": {
+      "description": "Fires when a new user message is received, before it's sent to the LLM.",
+      "trigger": "Per user message, pre-dispatch.",
+      "input": "{ sessionID, agent?, model?: {providerID, modelID}, messageID?, variant? }",
+      "output": "{ message: UserMessage, parts: Part[] }",
+      "implementation": "prototypes/hooks/scripts/opencode/chat-message.ts"
+    },
+    "chat.params": {
+      "description": "Fires before dispatch to the LLM; lets a plugin modify sampling params.",
+      "trigger": "Per LLM call, pre-dispatch.",
+      "input": "{ sessionID, agent, model: Model, provider: ProviderContext, message: UserMessage }",
+      "output": "{ temperature, topP, topK, maxOutputTokens, options }",
+      "implementation": "prototypes/hooks/scripts/opencode/chat-params.ts"
+    },
+    "chat.headers": {
+      "description": "Fires before the LLM request; lets a plugin add/modify HTTP headers sent to the model provider.",
+      "trigger": "Per LLM call, pre-dispatch.",
+      "input": "{ sessionID, agent, model: Model, provider: ProviderContext, message: UserMessage }",
+      "output": "{ headers: Record<string,string> }",
+      "implementation": "prototypes/hooks/scripts/opencode/chat-headers.ts"
+    },
+    "permission.ask": {
+      "description": "Fires when OpenCode is about to ask the user for a permission decision; a plugin can programmatically short-circuit the prompt.",
+      "trigger": "Before a permission dialog would be shown.",
+      "input": "full Permission object",
+      "output": "{ status: \"ask\" | \"deny\" | \"allow\" }",
+      "implementation": "prototypes/hooks/scripts/opencode/permission-ask.ts"
+    },
+    "command.execute.before": {
+      "description": "Fires before a user-defined slash /command template executes.",
+      "trigger": "Slash command invocation, pre-execution.",
+      "input": "{ command, sessionID, arguments }",
+      "output": "{ parts: Part[] }",
+      "implementation": "prototypes/hooks/scripts/opencode/command-execute-before.ts"
+    },
+    "tool.execute.before": {
+      "description": "Fires before any tool call executes; can mutate args, or throw to block execution entirely (e.g. .env-file-protection example throws to prevent reads).",
+      "trigger": "Per tool call, pre-execution.",
+      "input": "{ tool, sessionID, callID }",
+      "output": "{ args: any }",
+      "implementation": "prototypes/hooks/scripts/opencode/tool-execute-before.ts"
+    },
+    "tool.execute.after": {
+      "description": "Fires after a tool call completes.",
+      "trigger": "Per tool call, post-execution.",
+      "input": "{ tool, sessionID, callID, args }",
+      "output": "{ title: string, output: string, metadata: any }",
+      "implementation": "prototypes/hooks/scripts/opencode/tool-execute-after.ts"
+    },
+    "shell.env": {
+      "description": "Fires before any shell/tool execution that spawns a subprocess (agent tool calls AND interactive terminal); lets a plugin inject/override environment variables.",
+      "trigger": "Per subprocess spawn.",
+      "input": "{ cwd, sessionID?, callID? }",
+      "output": "{ env: Record<string,string> }",
+      "implementation": "prototypes/hooks/scripts/opencode/shell-env.ts"
+    },
+    "tool.definition": {
+      "description": "Lets a plugin rewrite a tool's description/parameters schema as presented to the LLM (e.g. to steer tool-choice behavior).",
+      "trigger": "Tool schema resolution, before being sent to the LLM.",
+      "input": "{ toolID }",
+      "output": "{ description: string, parameters: any }",
+      "implementation": "prototypes/hooks/scripts/opencode/tool-definition.ts"
+    },
+    "experimental.chat.messages.transform": {
+      "description": "Rewrites/replaces the full message history array sent to the model.",
+      "trigger": "Per LLM call, pre-dispatch.",
+      "input": null,
+      "output": "{ messages: { info: Message, parts: Part[] }[] }",
+      "implementation": "prototypes/hooks/scripts/opencode/experimental-chat-messages-transform.ts"
+    },
+    "experimental.chat.system.transform": {
+      "description": "Rewrites the array of system-prompt strings before dispatch.",
+      "trigger": "Per LLM call, pre-dispatch.",
+      "input": null,
+      "output": "{ system: string[] }",
+      "implementation": "prototypes/hooks/scripts/opencode/experimental-chat-system-transform.ts"
+    },
+    "experimental.provider.small_model": {
+      "description": "Lets a plugin override which lightweight/\"small\" model is used for cheap tasks like title generation.",
+      "trigger": "Whenever a small-model task is dispatched.",
+      "input": null,
+      "output": null,
+      "implementation": "prototypes/hooks/scripts/opencode/experimental-provider-small-model.ts"
+    },
+    "experimental.session.compacting": {
+      "description": "Fires before session compaction/summarization starts.",
+      "trigger": "Pre-compaction.",
+      "input": "{ sessionID }",
+      "output": "{ context: string[], prompt?: string } (prompt fully replaces the default; context ignored if prompt is set)",
+      "implementation": "prototypes/hooks/scripts/opencode/experimental-session-compacting.ts"
+    },
+    "experimental.compaction.autocontinue": {
+      "description": "Fires after successful compaction, before the synthetic \"continue\" message is auto-injected.",
+      "trigger": "Post-compaction.",
+      "input": "{ sessionID, agent, model, provider, message, overflow }",
+      "output": "{ enabled: boolean } (false skips the synthetic continue turn)",
+      "implementation": "prototypes/hooks/scripts/opencode/experimental-compaction-autocontinue.ts"
+    },
+    "experimental.text.complete": {
+      "description": "Fires as a text-completion part streams/finishes.",
+      "trigger": "Per streamed text part.",
+      "input": null,
+      "output": "{ text: string }",
+      "implementation": "prototypes/hooks/scripts/opencode/experimental-text-complete.ts"
+    }
+  },
+  // eventBus — subscribable via the generic "event" hook above; NOT
+  // separate registrable functions, just discriminated-union payloads of
+  // the single "event" hook.
+  "eventBus": {
+    "command": ["command.executed"],
+    "file": ["file.edited", "file.watcher.updated"],
+    "installation": ["installation.updated"],
+    "lsp": ["lsp.client.diagnostics", "lsp.updated"],
+    "message": ["message.part.removed", "message.part.updated", "message.removed", "message.updated"],
+    "permission": ["permission.asked", "permission.replied"],
+    "server": ["server.connected"],
+    "session": ["session.created", "session.compacted", "session.deleted", "session.diff", "session.error", "session.idle", "session.status", "session.updated"],
+    "todo": ["todo.updated"],
+    "shell": ["shell.env"],
+    "tool": ["tool.execute.after", "tool.execute.before"],
+    "tui": ["tui.prompt.append", "tui.command.execute", "tui.toast.show"]
+  }
+
+  // Real plugin skeleton (for reference; NOT parsed from this JSONC file):
+  //
+  //   // .opencode/plugins/prototype-scaffold.ts
+  //   import type { Plugin } from "@opencode-ai/plugin"
+  //   export const PrototypeScaffold: Plugin = async (ctx) => {
+  //     return {
+  //       "tool.execute.before": async (input, output) => { /* TODO */ },
+  //       "tool.execute.after": async (input, output) => { /* TODO */ },
+  //       "chat.message": async (input, output) => { /* TODO */ },
+  //       "permission.ask": async (input, output) => { /* TODO */ },
+  //       "event": async ({ event }) => { /* TODO */ },
+  //       dispose: async () => { /* TODO */ },
+  //     }
+  //   }
+}

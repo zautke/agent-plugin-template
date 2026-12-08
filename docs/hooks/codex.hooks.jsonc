@@ -1,0 +1,209 @@
+// ============================================================================
+// OPENAI CODEX CLI — Agent Lifecycle Hooks Scaffold
+// ============================================================================
+// Tool:            openai/codex ("codex" terminal coding agent), Rust CLI,
+//                   tag rust-v0.143.0-alpha.35 as of 2026-07-03. Hooks
+//                   reached General Availability ~2026-05-14.
+// Hook subsystem:  Native "hooks" engine — 10 lifecycle events, union-run
+//                   across all discovered config layers (NOT override —
+//                   every matching hook in every layer fires, concurrently,
+//                   with no ordering guarantee). Only type:"command" runs
+//                   today; "prompt"/"agent" handler types are parsed but
+//                   currently skipped, as is async:true.
+//
+// REAL deployment location (both forms load per layer; a startup warning
+// fires if BOTH exist in the same layer — prefer one representation per
+// layer):
+//   - JSON form:   ~/.codex/hooks.json            (user)
+//                  <project>/.codex/hooks.json    (project; requires the
+//                                                   project be "trusted")
+//   - TOML form:   [hooks] / [[hooks.<Event>]] tables inline inside
+//                  ~/.codex/config.toml or <project>/.codex/config.toml
+//   - Enterprise:  requirements.toml can pin [features].hooks = true and
+//                  allow_managed_hooks_only = true to force ONLY admin
+//                  hooks from a managed_dir (auto-trusted, non-disableable).
+//   - Plugin:      hooks/hooks.json in a plugin root (override path via
+//                  .codex-plugin/plugin.json's "hooks" key).
+//   - Toggle:      [features] hooks = false disables the whole system
+//                  (default: on). "codex_hooks" is a deprecated alias.
+//
+// FORMAT NOTE: TOML natively supports comments; the JSON hooks.json form
+// does not. This scaffold mirrors the hooks.json shape but is authored as
+// JSONC per this task's convention — strip comments before deploying as a
+// literal hooks.json, or hand-translate into the TOML [[hooks.Event]] form.
+//
+// TRUST MODEL (unique to Codex): before any NON-MANAGED command hook runs,
+// Codex requires the user to review and trust its exact definition, keyed
+// by a content hash. New/changed hooks are skipped until trusted via the
+// `/hooks` TUI command, or bypassed for one run with
+// `--dangerously-bypass-hook-trust`. Managed (enterprise) hooks auto-trust.
+//
+// LEGACY SIDE-CHANNEL (separate, still supported, NOT part of this hooks
+// engine): `notify = ["python3", "/path/to/notify.py"]` in
+// ~/.codex/config.toml ONLY (ignored in project config). Fires ONLY on
+// agent-turn-complete, passing a single JSON CLI ARGUMENT (not stdin) with
+// type/thread-id/turn-id/cwd/input-messages/last-assistant-message. Good
+// for desktop toasts/webhooks; far more limited than the events below.
+//
+// MATCHER SYNTAX: filters per event on tool_name (PreToolUse,
+// PermissionRequest, PostToolUse), source (SessionStart), trigger
+// (PreCompact/PostCompact), agent_type (SubagentStart/SubagentStop).
+// UserPromptSubmit and Stop do not support a matcher.
+//
+// DEFAULT TIMEOUT: 600 seconds (much longer than Claude Code/Cursor/VS
+// Code defaults — Codex hooks are expected to do heavier verification work).
+//
+// COMMON INPUT FIELDS (every event): session_id, transcript_path (nullable,
+// unstable format), cwd, hook_event_name, model. Turn-scoped events add
+// turn_id. Most events also include permission_mode (default|acceptEdits|
+// plan|dontAsk|bypassPermissions).
+//
+// COMMON OUTPUT FIELDS (exit 0, JSON on stdout): continue (bool),
+// stopReason, systemMessage, suppressOutput (parsed but not yet enforced
+// anywhere).
+//
+// STATUS: SCAFFOLD — every lifecycle event below is stubbed with a
+// placeholder, non-existent "command" path under prototypes/hooks/scripts/.
+// Replace each stub with a real, executable script before use.
+//
+// Sources (fetched 2026-07-03):
+//   https://developers.openai.com/codex/hooks
+//   https://developers.openai.com/codex/config-advanced
+//   https://developers.openai.com/codex/config-reference
+//   https://github.com/openai/codex/blob/main/codex-rs/hooks/src/lib.rs
+//   https://github.com/openai/codex/pull/20524 and commit 13be5040 (notify
+//     deprecation proposed then reverted — notify remains supported)
+// ============================================================================
+{
+  "hooks": {
+    // SessionStart — thread/subagent start; session starts, resumes, is
+    // cleared, or right after compaction. Matcher: source = startup|resume|
+    // clear|compact. Output: continue:false to soft-block; additionalContext.
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/codex/session-start.sh", "timeout": 600 }
+        ]
+      }
+    ],
+
+    // UserPromptSubmit — user submits a prompt. No matcher. Output:
+    // {"decision":"block","reason":...} or exit 2 blocks the prompt;
+    // additionalContext injects context.
+    "UserPromptSubmit": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/codex/user-prompt-submit.sh", "timeout": 600 }
+        ]
+      }
+    ],
+
+    // PreToolUse — before Bash, apply_patch (file edit), or an MCP tool call
+    // executes. Matcher: tool_name (Bash | apply_patch/Edit/Write |
+    // mcp__server__tool). Output: hookSpecificOutput.permissionDecision:
+    // "deny" (+reason) or legacy {"decision":"block"}, or exit 2+stderr to
+    // block; "allow"+updatedInput to rewrite the call; additionalContext.
+    // NOTE: permissionDecision:"ask" and continue:false are NOT YET
+    // supported here (errors if returned).
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/codex/pre-tool-use.sh", "timeout": 600 }
+        ]
+      }
+    ],
+
+    // PermissionRequest — right before Codex would show an approval prompt
+    // (shell escalation, managed-network approval, etc). Does NOT fire for
+    // auto-approved commands. Output: decision.behavior:"deny"+message
+    // blocks; "allow" skips the approval prompt entirely. Any "deny" among
+    // multiple matching hooks wins. (updatedInput/updatedPermissions/
+    // interrupt are reserved and fail closed today.)
+    "PermissionRequest": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/codex/permission-request.sh", "timeout": 600 }
+        ]
+      }
+    ],
+
+    // PostToolUse — after a supported tool produces output (including
+    // non-zero-exit Bash). Input adds tool_response. Output:
+    // {"decision":"block"} replaces the tool result content shown to the
+    // model (can't undo the real side effect); additionalContext; exit 2 +
+    // stderr also works. (updatedMCPToolOutput not yet supported.)
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/codex/post-tool-use.sh", "timeout": 600 }
+        ]
+      }
+    ],
+
+    // PreCompact — before conversation compaction. Matcher: trigger =
+    // manual|auto. Output: continue:false stops compaction.
+    "PreCompact": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/codex/pre-compact.sh", "timeout": 600 }
+        ]
+      }
+    ],
+
+    // PostCompact — after conversation compaction. Matcher: trigger =
+    // manual|auto. Output: continue:false stops post-processing.
+    "PostCompact": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/codex/post-compact.sh", "timeout": 600 }
+        ]
+      }
+    ],
+
+    // SubagentStart — a subagent (general-purpose, Explore, Plan, etc.) is
+    // spawned. Matcher: agent_type. Output: additionalContext for the
+    // subagent. NOTE: continue:false is parsed but does NOT actually stop
+    // the subagent today.
+    "SubagentStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/codex/subagent-start.sh", "timeout": 600 }
+        ]
+      }
+    ],
+
+    // SubagentStop — a subagent's turn completes. Matcher: agent_type.
+    // Output: {"decision":"block","reason":...} (MUST return JSON — plain
+    // text stdout is invalid here) continues the subagent instead of
+    // stopping it.
+    "SubagentStop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/codex/subagent-stop.sh", "timeout": 600 }
+        ]
+      }
+    ],
+
+    // Stop — the main agent's turn completes. No matcher. Output:
+    // {"decision":"block","reason":...} (MUST return JSON) creates a new
+    // continuation prompt from "reason" — does not reject the turn, just
+    // keeps going.
+    "Stop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/codex/stop.sh", "timeout": 600 }
+        ]
+      }
+    ]
+  }
+}

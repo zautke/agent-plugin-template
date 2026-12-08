@@ -1,0 +1,27 @@
+// Provisional namespace; reference only. Cursor does not auto-load MCP config here.
+// Copy these entries into the user's Cursor MCP config.
+{
+  "mcpServers": {
+    "exa": {
+      "type": "http",
+      "url": "https://mcp.exa.ai/mcp",
+      "headers": {
+        "x-api-key": "${env:EXA_API_KEY}"
+      }
+    },
+    "tavily": {
+      "type": "http",
+      "url": "https://mcp.tavily.com/mcp/",
+      "headers": {
+        "Authorization": "Bearer ${env:TAVILY_API_KEY}"
+      }
+    },
+    "firecrawl": {
+      "type": "http",
+      "url": "https://mcp.firecrawl.dev/v2/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:FIRECRAWL_API_KEY}"
+      }
+    }
+  }
+}

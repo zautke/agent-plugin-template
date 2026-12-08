@@ -1,0 +1,14 @@
+# Reference only: copy these entries into the user's Codex config.toml.
+# Agent Plugins does not auto-load MCP configuration from this extension directory.
+
+[mcp_servers.exa]
+url = "https://mcp.exa.ai/mcp"
+env_http_headers = { "x-api-key" = "EXA_API_KEY" }
+
+[mcp_servers.tavily]
+url = "https://mcp.tavily.com/mcp/"
+bearer_token_env_var = "TAVILY_API_KEY"
+
+[mcp_servers.firecrawl]
+url = "https://mcp.firecrawl.dev/v2/mcp"
+bearer_token_env_var = "FIRECRAWL_API_KEY"

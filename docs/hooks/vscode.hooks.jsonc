@@ -1,0 +1,143 @@
+// ============================================================================
+// VS CODE — Copilot Chat "Agent Hooks" (Preview) Lifecycle Scaffold
+// ============================================================================
+// Tool:            Visual Studio Code stable 1.127.0 (2026-07-01) +
+//                   microsoft/vscode-copilot-chat v0.43.x. "Agent hooks" is
+//                   an explicit PREVIEW feature (docs DateApproved
+//                   2026-06-10) — format/behavior may still change.
+// Hook subsystem:  8 lifecycle events. VS Code's docs literally state it
+//                   "uses the same hook format as Claude Code and Copilot
+//                   CLI for compatibility," including an auto-import shim
+//                   for .claude/settings.json and Copilot CLI's hooks.json.
+//                   IMPORTANT DIVERGENCE: when VS Code ingests a
+//                   Claude/Codex-format hook file, MATCHER PATTERNS ARE
+//                   PARSED BUT SILENTLY IGNORED — every hook fires on every
+//                   matching event regardless of matcher. A real footgun
+//                   when porting hook configs verbatim between tools.
+//
+// This file also does NOT cover VS Code's separate, long-established,
+// non-agentic extension lifecycle (activationEvents / contributes /
+// activate()-deactivate() in package.json) — that is a different, stable
+// mechanism unrelated to AI-agent hooks and is out of scope here.
+//
+// REAL deployment location (workspace hooks win over user hooks for the
+// same event; otherwise all matching hooks from all locations run, union,
+// like Codex):
+//   - Workspace (native):            .github/hooks/*.json  (all *.json files)
+//   - Workspace (Claude passthrough): .claude/settings.json,
+//                                      .claude/settings.local.json
+//   - User (native):                  ~/.copilot/hooks/*.json
+//   - User (Claude passthrough):      ~/.claude/settings.json
+//   - Custom-agent-scoped:             "hooks:" field in a custom agent's
+//                                      .agent.md YAML frontmatter (requires
+//                                      chat.useCustomAgentHooks = true,
+//                                      still Preview)
+//   - Plugin:                          hooks.json or hooks/hooks.json per
+//                                      plugin manifest
+//   Customize/disable per-location via the chat.hookFilesLocations setting
+//   (map of path -> boolean). Configure via `/hooks` in chat, the
+//   "Chat: Configure Hooks" command, the Agent Customizations editor
+//   ("Chat: Open Customizations"), or AI-generate one with `/create-hook`.
+//
+// HOOK COMMAND OBJECT SHAPE: { "type": "command", "command": "...",
+// "windows": "...", "linux": "...", "osx": "...", "cwd": "...",
+// "env": {"K":"V"}, "timeout": 30 }. type MUST be "command" — no "prompt"
+// or "agent" handler types exist here (unlike Codex/Claude Code). Default
+// timeout is 30s (Codex defaults to 600s). NO built-in trust/review system
+// is documented (contrast Codex's mandatory hash-based trust flow) — VS
+// Code instead recommends chat.tools.edits.autoApprove=false so the agent
+// can't silently edit its own hook scripts.
+//
+// EXIT CODE SEMANTICS: 0 -> parse stdout as JSON; 2 -> blocking error,
+// stderr shown to the model as context, no JSON needed; anything else ->
+// non-blocking warning shown to the user, processing continues.
+// PRECEDENCE RULE when multiple control mechanisms conflict: the MOST
+// RESTRICTIVE wins (e.g. continue:false + permissionDecision:"allow"
+// together still stops the session).
+//
+// COMMON OUTPUT FIELDS: continue (bool, default true), stopReason,
+// systemMessage.
+//
+// TOOL NAME / FIELD-CASING DIVERGENCE: VS Code uses its OWN native tool
+// names (editFiles, createFile, runTerminalCommand, create_file,
+// replace_string_in_file, etc.) and CAMELCASE input fields (e.g.
+// tool_input.filePath) — NOT Claude/Codex's Write/Edit/Bash names or
+// snake_case fields. Account for this if writing one script for multiple
+// platforms.
+//
+// STATUS: SCAFFOLD — every lifecycle event below is stubbed with a
+// placeholder, non-existent "command" path under prototypes/hooks/scripts/.
+// Replace each stub with a real, executable script before use.
+//
+// Sources (fetched 2026-07-03):
+//   https://code.visualstudio.com/docs/copilot/customization/hooks
+//   https://github.com/microsoft/vscode-docs/blob/main/docs/agent-customization/hooks.md
+//   https://github.com/microsoft/vscode-copilot-chat/blob/main/assets/prompts/skills/agent-customization/references/hooks.md
+//   https://github.com/microsoft/vscode-copilot-chat/blob/4995bb86/src/extension/chat/vscode-node/chatHookService.ts
+//   https://github.com/microsoft/vscode/blob/main/extensions/copilot/src/extension/chatSessions/claude/vscode-node/slashCommands/hooksCommand.ts
+// ============================================================================
+{
+  "hooks": {
+    // SessionStart — user submits the first prompt of a new session. Input
+    // adds: source (currently always "new"). Output: hookSpecificOutput.
+    // additionalContext injected into the agent conversation.
+    "SessionStart": [
+      { "type": "command", "command": "prototypes/hooks/scripts/vscode/session-start.sh", "timeout": 30 }
+    ],
+
+    // UserPromptSubmit — user submits any prompt. Input adds: prompt.
+    // Output: common fields only (continue/stopReason/systemMessage) — no
+    // dedicated block/inject field documented for this event.
+    "UserPromptSubmit": [
+      { "type": "command", "command": "prototypes/hooks/scripts/vscode/user-prompt-submit.sh", "timeout": 30 }
+    ],
+
+    // PreToolUse — before the agent invokes any tool. Input adds: tool_name,
+    // tool_input, tool_use_id. Output: hookSpecificOutput.permissionDecision
+    // (allow|deny|ask) + permissionDecisionReason + updatedInput (must match
+    // the tool's real schema or it's silently ignored) + additionalContext.
+    // Most-restrictive-wins across multiple hooks: deny > ask > allow.
+    "PreToolUse": [
+      { "type": "command", "command": "prototypes/hooks/scripts/vscode/pre-tool-use.sh", "timeout": 30 }
+    ],
+
+    // PostToolUse — after a tool completes successfully. Input adds:
+    // tool_name, tool_input, tool_use_id, tool_response. Output:
+    // {"decision":"block","reason":...} or hookSpecificOutput.
+    // additionalContext (tool already ran; can't be undone, only the
+    // model's view of the result / continuation is affected).
+    "PostToolUse": [
+      { "type": "command", "command": "prototypes/hooks/scripts/vscode/post-tool-use.sh", "timeout": 30 }
+    ],
+
+    // PreCompact — before context compaction. Input adds: trigger (currently
+    // only "auto"). Output: common fields only.
+    "PreCompact": [
+      { "type": "command", "command": "prototypes/hooks/scripts/vscode/pre-compact.sh", "timeout": 30 }
+    ],
+
+    // SubagentStart — a subagent is spawned. Input adds: agent_id,
+    // agent_type. Output: hookSpecificOutput.additionalContext injected
+    // into the subagent's conversation.
+    "SubagentStart": [
+      { "type": "command", "command": "prototypes/hooks/scripts/vscode/subagent-start.sh", "timeout": 30 }
+    ],
+
+    // SubagentStop — a subagent completes. Input adds: agent_id, agent_type,
+    // stop_hook_active. Output: {"decision":"block","reason":...} prevents
+    // the subagent from stopping.
+    "SubagentStop": [
+      { "type": "command", "command": "prototypes/hooks/scripts/vscode/subagent-stop.sh", "timeout": 30 }
+    ],
+
+    // Stop — the agent session ends (also fires as SubagentStop when scoped
+    // to a custom agent). Input adds: stop_hook_active. Output:
+    // hookSpecificOutput.{decision:"block", reason} PREVENTS the session
+    // from stopping — MUST check stop_hook_active to avoid infinite loops;
+    // each extra turn burns AI/Copilot credits (explicitly flagged as a
+    // cost risk in the official docs).
+    "Stop": [
+      { "type": "command", "command": "prototypes/hooks/scripts/vscode/stop.sh", "timeout": 30 }
+    ]
+  }
+}

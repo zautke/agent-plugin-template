@@ -1,0 +1,182 @@
+// ============================================================================
+// GITHUB COPILOT CLI — Agent Lifecycle Hooks Scaffold
+// ============================================================================
+// Tool:            github/copilot-cli (the standalone `copilot` binary,
+//                   distinct from the older `gh copilot` extension).
+//                   Confirmed live at v1.0.68 (released 2026-07-01), shipping
+//                   multiple releases/week.
+// Hook subsystem:  Native "hooks" engine — 14 lifecycle events, 3 handler
+//                   types (command / http / prompt). Deliberately built with
+//                   a Claude-Code compatibility shim (see below).
+//
+// CORRECTED 2026-07-03 against the KB's "CLI Coding Agent Hooks —
+// Comparative Manual" (master-kb, document/cli-coding-agent-hooks-
+// comparative-manual, compiled 2026-07-02): added two events this file
+// originally omitted — sessionEnd and preMcpToolCall.
+//
+// REAL deployment location (all sources are MERGED, not override-only, in
+// this precedence order: policy -> user -> project -> plugins):
+//   - Policy (admin/MDM, read-only):     /etc/github-copilot/policy.d/*.json
+//                                         (or Windows Registry equivalent)
+//   - Repository (shared, VCS-tracked):  .github/hooks/*.json
+//   - User (all projects, this machine): ~/.copilot/hooks/*.json
+//   - Inline (repo):     "hooks" key inside .github/copilot/settings.json
+//                         (or settings.local.json, gitignored)
+//   - Inline (user):     "hooks" key inside ~/.copilot/settings.json
+//   - Plugin-bundled:    <plugin-root>/hooks.json or hooks/hooks.json
+//   - Cross-tool read:   Copilot CLI ALSO reads .claude/settings.json and
+//                         .claude/settings.local.json for a shared "hooks"
+//                         subset — a single Claude Code hook config can
+//                         drive both agents.
+//
+// FORMAT NOTE: ~/.copilot/settings.json explicitly supports JSONC (comments)
+// per the official CLI config-dir reference — unlike Claude Code, which is
+// strict JSON only. Repo-level .github/copilot/settings.json is not
+// documented as JSONC, so treat it as plain JSON unless verified otherwise;
+// standalone .github/hooks/*.json files are plain JSON too. This scaffold
+// file itself is JSONC per this task's convention.
+//
+// TWO NAMING CONVENTIONS, SUPPORTED SIMULTANEOUSLY:
+//   - camelCase (native Copilot format)      -- used below, e.g. "sessionStart"
+//   - PascalCase ("VS Code / Claude compatible" format, e.g. "SessionStart")
+//     with snake_case fields and Claude-style matcher semantics + a runtime
+//     tool-name translation table (bash->Bash, view->Read, create->Write,
+//     edit/str_replace_editor/apply_patch->Edit, grep/rg->Grep, glob->Glob,
+//     web_fetch->WebFetch, web_search->WebSearch, ask_user->AskUserQuestion,
+//     update_todo->TodoWrite, task->Agent/Task).
+//
+// MATCHER SYNTAX: compiled as ^(?:PATTERN)$ (must match the ENTIRE value —
+// different from Claude Code's unanchored regex). Matches against:
+// notification_type (notification), toolName (permissionRequest,
+// postToolUse, preToolUse), trigger (preCompact: manual|auto), agentName
+// (subagentStart). Invalid regex silently skips that hook entry.
+//
+// EXIT CODE SEMANTICS (command handlers):
+//   0   = success; stdout parsed as JSON if present.
+//   2   = warning by default (stderr surfaced, run continues) EXCEPT:
+//         permissionRequest (exit 2 -> {"behavior":"deny"} merged with any
+//         stdout JSON) and postToolUseFailure (exit 2 -> stdout appended as
+//         additionalContext).
+//   any = logged, fail-open -- EXCEPT preToolUse, which is FAIL-CLOSED
+//         (non-zero/crash denies the tool). Timeout is always fail-open,
+//         including for preToolUse (a slow hook must never block forever).
+//
+// disableAllHooks: settable per-file (skips only that file) or at the top
+// level of the repo settings.json (CLI-only; skips every non-policy source).
+//
+// STATUS: SCAFFOLD — every lifecycle event below is stubbed with a
+// placeholder, non-existent "command" path under prototypes/hooks/scripts/.
+// Replace each stub with a real, executable script before use.
+//
+// Sources (fetched 2026-07-03):
+//   https://docs.github.com/en/copilot/reference/hooks-reference
+//   https://docs.github.com/en/copilot/tutorials/copilot-cli-hooks
+//   https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks
+//   https://github.com/github/docs/blob/main/content/copilot/concepts/agents/hooks.md
+//   https://github.com/github/docs/blob/main/content/copilot/reference/copilot-cli-reference/cli-config-dir-reference.md
+//   https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/plugins-creating
+//   gh api repos/github/copilot-cli/releases  (v1.0.68, 2026-07-01)
+// ============================================================================
+{
+  "version": 1,
+  "disableAllHooks": false,
+  "hooks": {
+    // sessionStart — new or resumed session begins. Output: additionalContext.
+    // Also supports type:"prompt" hooks (auto-submit text) here ONLY; doesn't
+    // fire on resume or in non-interactive `-p` mode.
+    "sessionStart": [
+      { "matcher": "*", "type": "command", "command": "prototypes/hooks/scripts/github-copilot-cli/session-start.sh", "timeoutSec": 30 }
+    ],
+
+    // sessionEnd — session terminates. Fire-and-forget; cleanup/logging only.
+    "sessionEnd": [
+      { "matcher": "*", "type": "command", "command": "prototypes/hooks/scripts/github-copilot-cli/session-end.sh", "timeoutSec": 15 }
+    ],
+
+    // userPromptSubmitted — user submits a prompt. Observation/logging only;
+    // output is not processed.
+    "userPromptSubmitted": [
+      { "matcher": "*", "type": "command", "command": "prototypes/hooks/scripts/github-copilot-cli/user-prompt-submitted.sh", "timeoutSec": 15 }
+    ],
+
+    // preToolUse — before each tool executes. Matcher = toolName. Output:
+    // {"permissionDecision":"allow|deny|ask","permissionDecisionReason":
+    // "...","modifiedArgs":{...}}. FAIL-CLOSED on crash/non-zero exit;
+    // fail-open on timeout.
+    "preToolUse": [
+      { "matcher": "*", "type": "command", "command": "prototypes/hooks/scripts/github-copilot-cli/pre-tool-use.sh", "timeoutSec": 30 }
+    ],
+
+    // permissionRequest — CLI-only; fires before the permission service runs
+    // (rules engine / session approvals / auto-allow-deny / user prompt).
+    // Output: {"behavior":"allow|deny","message":"...","interrupt":bool}.
+    // Does NOT fire under the cloud agent (tools are pre-approved there).
+    // HTTPS required for http-type hooks on this event (can grant permissions).
+    "permissionRequest": [
+      { "matcher": "*", "type": "command", "command": "prototypes/hooks/scripts/github-copilot-cli/permission-request.sh", "timeoutSec": 30 }
+    ],
+
+    // postToolUse — after a tool completes successfully. Output:
+    // {"modifiedResult":{"resultType":"success","textResultForLlm":"..."},
+    // "additionalContext":"..."}.
+    "postToolUse": [
+      { "matcher": "*", "type": "command", "command": "prototypes/hooks/scripts/github-copilot-cli/post-tool-use.sh", "timeoutSec": 30 }
+    ],
+
+    // postToolUseFailure — after a tool fails. Output: additionalContext with
+    // recovery guidance (exit code 2 also appends stdout as additionalContext).
+    "postToolUseFailure": [
+      { "matcher": "*", "type": "command", "command": "prototypes/hooks/scripts/github-copilot-cli/post-tool-use-failure.sh", "timeoutSec": 30 }
+    ],
+
+    // notification — CLI-only, fire-and-forget, async. Fires on
+    // shell_completed, shell_detached_completed, agent_completed,
+    // agent_idle, permission_prompt, elicitation_dialog. Output:
+    // additionalContext injected as a prepended user message (can wake an
+    // idle session).
+    "notification": [
+      { "matcher": "*", "type": "command", "command": "prototypes/hooks/scripts/github-copilot-cli/notification.sh", "timeoutSec": 10 }
+    ],
+
+    // subagentStart — a subagent is spawned (before running). Cannot block
+    // creation, but can prepend additionalContext to its prompt. NOTE: the
+    // built-in "general-purpose" agent does NOT emit this event.
+    "subagentStart": [
+      { "matcher": "*", "type": "command", "command": "prototypes/hooks/scripts/github-copilot-cli/subagent-start.sh", "timeoutSec": 15 }
+    ],
+
+    // subagentStop — a subagent completes. Output: {"decision":"block",
+    // "reason":"..."} forces continuation (reason becomes the next prompt).
+    "subagentStop": [
+      { "matcher": "*", "type": "command", "command": "prototypes/hooks/scripts/github-copilot-cli/subagent-stop.sh", "timeoutSec": 15 }
+    ],
+
+    // agentStop — the main agent finishes a turn. Output: {"decision":
+    // "block","reason":"..."} forces another turn (still counts against the
+    // cloud-agent job timeout).
+    "agentStop": [
+      { "matcher": "*", "type": "command", "command": "prototypes/hooks/scripts/github-copilot-cli/agent-stop.sh", "timeoutSec": 15 }
+    ],
+
+    // errorOccurred — an error occurs during execution (categories:
+    // model_call|tool_execution|system|user_input, with a "recoverable"
+    // flag). Output not processed; logging/alerting only.
+    "errorOccurred": [
+      { "matcher": "*", "type": "command", "command": "prototypes/hooks/scripts/github-copilot-cli/error-occurred.sh", "timeoutSec": 10 }
+    ],
+
+    // preCompact — context compaction about to begin. Matcher = trigger
+    // (manual|auto). Notification only, cannot block. Under the cloud agent,
+    // only fires with trigger:"auto" (no user to request manual compaction).
+    "preCompact": [
+      { "matcher": "*", "type": "command", "command": "prototypes/hooks/scripts/github-copilot-cli/pre-compact.sh", "timeoutSec": 15 }
+    ],
+
+    // preMcpToolCall — control outgoing MCP request metadata before an MCP
+    // tool call is dispatched (distinct from preToolUse's generic tool-name
+    // matcher; this is MCP-specific request-shaping).
+    "preMcpToolCall": [
+      { "matcher": "*", "type": "command", "command": "prototypes/hooks/scripts/github-copilot-cli/pre-mcp-tool-call.sh", "timeoutSec": 30 }
+    ]
+  }
+}

@@ -1,0 +1,409 @@
+// ============================================================================
+// CLAUDE CODE — Agent Lifecycle Hooks Scaffold
+// ============================================================================
+// Tool:            Claude Code CLI (Anthropic), v2.1.x line, hooks docs current
+//                   as of 2026-07-03.
+// Hook subsystem:  Native "hooks" engine — 30 lifecycle events, 5 handler
+//                   types (command / http / mcp_tool / prompt / agent).
+//
+// REAL deployment location (pick ONE, by scope):
+//   - Project (shared, VCS-tracked):    .claude/settings.json
+//   - Project (local, gitignored):      .claude/settings.local.json
+//   - User (all projects, this machine):~/.claude/settings.json
+//   - Org-managed policy:               (admin-deployed, not user-editable)
+//   - Plugin-bundled:                   <plugin-root>/hooks/hooks.json
+//
+// FORMAT WARNING: Claude Code's real settings.json is STRICT JSON — comments
+// are NOT supported (open feature requests: anthropics/claude-code#29370 and
+// #17968, both unresolved as of 2026-07-03). This file is authored as JSONC
+// per this scaffolding task's convention; before deploying for real, strip
+// all comments (e.g. `jq` round-trip, or a JSONC->JSON stripper) and merge
+// the `"hooks"` object below into the target settings.json.
+//
+// SCHEMA SHAPE: each event key maps to an array of matcher groups:
+//   "<Event>": [ { "matcher": "<pattern|*>", "hooks": [ { "type": "command",
+//                  "command": "<path>", "timeout": <seconds> } ] } ]
+// Matcher semantics: "*"/""/omitted = match all; letters/digits/_/-/space/,/|
+//   = exact-string or |,-separated list; anything else = unanchored JS regex.
+// Per-handler optional "if" field adds a second filter using permission-rule
+// syntax against tool name+args (tool-call events only), e.g. "Bash(git *)".
+//
+// EXIT CODE SEMANTICS (command handlers):
+//   0   = success; stdout parsed as JSON (only on exit 0).
+//   2   = blocking error; stdout ignored, stderr becomes the block reason.
+//         Effect of a block varies per event — see per-event comments below.
+//   any = non-blocking error; transcript shows a hook-error notice, execution
+//         continues (exception: WorktreeCreate treats ANY non-zero as fatal).
+//
+// COMMON OUTPUT FIELDS (every event): "continue" (bool, default true — false
+// halts everything and overrides event-specific decisions), "stopReason",
+// "suppressOutput", "systemMessage", "terminalSequence" (allow-listed OSC
+// escape codes for desktop notifications/window titles/bell).
+//
+// STATUS: SCAFFOLD — every lifecycle event below is stubbed with a
+// placeholder, non-existent "command" path under prototypes/hooks/scripts/.
+// Replace each stub with a real, executable script before use, and remove
+// events you don't need (an absent key = that event has no hooks attached).
+//
+// Sources (fetched 2026-07-03):
+//   https://code.claude.com/docs/en/hooks.md
+//   https://code.claude.com/docs/en/agent-sdk/hooks
+//   https://code.claude.com/docs/en/settings.md
+//   https://github.com/anthropics/claude-code/issues/29370 (JSONC RFE, open)
+//   https://github.com/anthropics/claude-code/issues/17968 (JSONC RFE, open)
+// ============================================================================
+{
+  "hooks": {
+    // SessionStart — session begins or resumes. Matcher: startup|resume|
+    // clear|compact. Input: session_id, cwd, source, (model/agent_type/
+    // session_title if applicable). Output: hookSpecificOutput.
+    // additionalContext, initialUserMessage, sessionTitle, watchPaths,
+    // reloadSkills. Can soft-block via continue:false.
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/session-start.sh", "timeout": 30 }
+        ]
+      }
+    ],
+
+    // Setup — one-time CI/scripted prep. Only fires with `--init-only`, or
+    // `--init`/`--maintenance` in `-p` mode. Not part of normal startup.
+    // Input: session_id, cwd. Output: additionalContext. Cannot block.
+    "Setup": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/setup.sh", "timeout": 60 }
+        ]
+      }
+    ],
+
+    // InstructionsLoaded — fires whenever a CLAUDE.md or .claude/rules/*.md
+    // is loaded (session start or lazy load). Observational; cannot block.
+    "InstructionsLoaded": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/instructions-loaded.sh", "timeout": 15 }
+        ]
+      }
+    ],
+
+    // UserPromptSubmit — user submits a prompt, before Claude processes it.
+    // No matcher support. Input: prompt. Output: {"decision":"block",
+    // "reason":...} or exit 2 to reject; additionalContext to inject.
+    "UserPromptSubmit": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/user-prompt-submit.sh", "timeout": 15 }
+        ]
+      }
+    ],
+
+    // UserPromptExpansion — a typed slash-command/skill/MCP-prompt expands
+    // into a prompt (covers the gap PreToolUse misses for Skill invocation).
+    // Output: {"decision":"block","reason":...} to reject the expansion.
+    "UserPromptExpansion": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/user-prompt-expansion.sh", "timeout": 15 }
+        ]
+      }
+    ],
+
+    // MessageDisplay — assistant text streams to screen; display-only
+    // rewrite, does NOT affect what Claude/transcript actually sees.
+    "MessageDisplay": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/message-display.sh", "timeout": 5 }
+        ]
+      }
+    ],
+
+    // PreToolUse — before a tool call executes. Matcher = tool name (Bash,
+    // Edit|Write, mcp__server__.*, etc). Input: tool_name, tool_input,
+    // tool_use_id. Output: hookSpecificOutput.permissionDecision
+    // (allow|deny|ask|defer) + permissionDecisionReason + updatedInput.
+    // Precedence when hooks disagree: deny > defer > ask > allow.
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/pre-tool-use.sh", "timeout": 30 }
+        ]
+      }
+    ],
+
+    // PermissionRequest — fires when a permission dialog would be shown
+    // (later than PreToolUse). Output: hookSpecificOutput.decision.behavior
+    // (allow|deny) + updatedInput/updatedPermissions.
+    "PermissionRequest": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/permission-request.sh", "timeout": 30 }
+        ]
+      }
+    ],
+
+    // PostToolUse — after a tool call succeeds. Input adds tool_response,
+    // duration_ms. Output: {"decision":"block",...}, additionalContext, or
+    // hookSpecificOutput.updatedToolOutput (replaces what Claude sees).
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/post-tool-use.sh", "timeout": 30 }
+        ]
+      }
+    ],
+
+    // PostToolUseFailure — after a tool call fails. Output: additionalContext
+    // with recovery guidance. Cannot block (already happened).
+    "PostToolUseFailure": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/post-tool-use-failure.sh", "timeout": 30 }
+        ]
+      }
+    ],
+
+    // PostToolBatch — once per parallel tool-call batch, before the next
+    // model call (vs PostToolUse firing per-tool). Output: additionalContext.
+    "PostToolBatch": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/post-tool-batch.sh", "timeout": 30 }
+        ]
+      }
+    ],
+
+    // PermissionDenied — fires only when the auto-mode classifier denies a
+    // call. Output: hookSpecificOutput.retry:true tells the model it may
+    // retry the call.
+    "PermissionDenied": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/permission-denied.sh", "timeout": 15 }
+        ]
+      }
+    ],
+
+    // Notification — Claude Code emits a notification. Matcher = notification
+    // type (permission_prompt|idle_prompt|auth_success|elicitation_*|
+    // agent_needs_input|agent_completed). Cannot block; logging only.
+    "Notification": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/notification.sh", "timeout": 10 }
+        ]
+      }
+    ],
+
+    // SubagentStart — a subagent is spawned via the Agent tool. Matcher =
+    // agent type. Output: additionalContext injected into the subagent.
+    "SubagentStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/subagent-start.sh", "timeout": 15 }
+        ]
+      }
+    ],
+
+    // SubagentStop — a subagent finishes. Output: {"decision":"block",
+    // "reason":...} keeps it running instead of stopping (same shape as
+    // Stop). Matcher = agent type.
+    "SubagentStop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/subagent-stop.sh", "timeout": 15 }
+        ]
+      }
+    ],
+
+    // TaskCreated — a task is created via TaskCreate. Output: exit 2 or
+    // {"decision":"block"} rejects creation or stops the teammate entirely.
+    "TaskCreated": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/task-created.sh", "timeout": 15 }
+        ]
+      }
+    ],
+
+    // TaskCompleted — a task is marked complete. Output: can block
+    // completion or stop the teammate (same decision shape as TaskCreated).
+    "TaskCompleted": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/task-completed.sh", "timeout": 15 }
+        ]
+      }
+    ],
+
+    // Stop — the main agent finishes responding (not on user interrupt; API
+    // errors go to StopFailure instead). Output: {"decision":"block",
+    // "reason":...} forces another turn (max 8 consecutive blocks enforced).
+    "Stop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/stop.sh", "timeout": 15 }
+        ]
+      }
+    ],
+
+    // StopFailure — turn ends due to an API error (rate_limit, overloaded,
+    // authentication_failed, etc). No decision control; logging only.
+    "StopFailure": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/stop-failure.sh", "timeout": 15 }
+        ]
+      }
+    ],
+
+    // TeammateIdle — an agent-team teammate is about to go idle. Output can
+    // force continued work (same decision shape as Stop).
+    "TeammateIdle": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/teammate-idle.sh", "timeout": 15 }
+        ]
+      }
+    ],
+
+    // ConfigChange — a settings file (user/project/local/policy) or a skill
+    // file changes mid-session. Output: {"decision":"block",...} rejects the
+    // change (except policy_settings, which cannot be blocked).
+    "ConfigChange": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/config-change.sh", "timeout": 15 }
+        ]
+      }
+    ],
+
+    // CwdChanged — working directory changes (e.g. Claude runs `cd`). Pairs
+    // with FileChanged for env-management tools like direnv. Cannot block.
+    "CwdChanged": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/cwd-changed.sh", "timeout": 10 }
+        ]
+      }
+    ],
+
+    // FileChanged — a watched file changes on disk (change|add|unlink). The
+    // "matcher" doubles as the literal filename watch-list. Cannot block.
+    "FileChanged": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/file-changed.sh", "timeout": 10 }
+        ]
+      }
+    ],
+
+    // WorktreeCreate — a worktree is being created (--worktree or subagent
+    // isolation:"worktree"). Hook output REPLACES default `git worktree`
+    // behavior and MUST return the created path (stdout, or
+    // hookSpecificOutput.worktreePath for HTTP hooks). ANY non-zero exit is
+    // fatal for this event (no "non-blocking error" fallback).
+    "WorktreeCreate": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/worktree-create.sh", "timeout": 60 }
+        ]
+      }
+    ],
+
+    // WorktreeRemove — cleanup counterpart to WorktreeCreate.
+    "WorktreeRemove": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/worktree-remove.sh", "timeout": 60 }
+        ]
+      }
+    ],
+
+    // PreCompact — before context compaction (manual /compact or auto).
+    // Output: {"decision":"block",...} can block compaction.
+    "PreCompact": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/pre-compact.sh", "timeout": 15 }
+        ]
+      }
+    ],
+
+    // PostCompact — after compaction completes; receives the generated
+    // compact_summary. No decision control; observational only.
+    "PostCompact": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/post-compact.sh", "timeout": 15 }
+        ]
+      }
+    ],
+
+    // Elicitation — an MCP server requests user input mid-task. Output:
+    // hookSpecificOutput.action (accept|decline|cancel) + content, can
+    // auto-respond and skip the dialog.
+    "Elicitation": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/elicitation.sh", "timeout": 30 }
+        ]
+      }
+    ],
+
+    // ElicitationResult — after the user (or a hook) responds to an
+    // elicitation, before it's sent back to the MCP server; can override
+    // the response via hookSpecificOutput.action/content.
+    "ElicitationResult": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/elicitation-result.sh", "timeout": 30 }
+        ]
+      }
+    ],
+
+    // SessionEnd — session terminates. Matcher = exit reason (clear|resume|
+    // logout|prompt_input_exit|bypass_permissions_disabled|other). Default
+    // timeout only 1.5s (override via CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS).
+    // Cannot block; cleanup/logging only.
+    "SessionEnd": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "prototypes/hooks/scripts/claude-code/session-end.sh", "timeout": 2 }
+        ]
+      }
+    ]
+  }
+}
